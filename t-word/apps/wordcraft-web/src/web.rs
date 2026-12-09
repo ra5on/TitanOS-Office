@@ -43,10 +43,18 @@ pub fn start() {
             log::error!("no unsaved-changes guard: {e}");
         }
         let mut options = eframe::WebOptions::default();
-        if query().contains("webgl")
-            && let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup
-        {
-            create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
+        if let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = &mut options.wgpu_options.wgpu_setup {
+            if query().contains("webgl") {
+                create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
+            }
+            // eframe requests 8192 even for WebGL2 adapters that report only 4096.
+            let descriptor = create.device_descriptor.clone();
+            create.device_descriptor = std::sync::Arc::new(move |adapter| {
+                let mut device = descriptor(adapter);
+                let side = &mut device.required_limits.max_texture_dimension_2d;
+                *side = crate::texture_side(*side, adapter.limits().max_texture_dimension_2d);
+                device
+            });
         }
         let result = eframe::WebRunner::new()
             .start(
