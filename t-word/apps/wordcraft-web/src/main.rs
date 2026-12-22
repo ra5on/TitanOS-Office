@@ -37,3 +37,18 @@ fn main() {
 fn main() {
     eprintln!("wordcraft-web only runs in the browser: build it with `trunk build --release` in apps/wordcraft-web");
 }
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn texture_side(requested: u32, supported: u32) -> u32 {
+    requested.min(supported)
+}
+
+#[cfg(test)]
+mod graphics_tests {
+    #[test]
+    fn web_device_request_fits_small_adapters_and_keeps_the_normal_limit() {
+        for (supported, expected) in [(4096, 4096), (8192, 8192), (16384, 8192)] {
+            assert_eq!(super::texture_side(8192, supported), expected);
+        }
+    }
+}
